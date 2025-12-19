@@ -330,6 +330,16 @@ func (t *TraefikOidc) processAuthorizedRequest(rw http.ResponseWriter, req *http
 		if err != nil {
 			t.logger.Errorf("Failed to extract claims from ID Token for template headers: %v", err)
 		} else {
+			// Add preferred_username fallback based on email if not present
+			if _, hasPreferredUsername := claims["preferred_username"]; !hasPreferredUsername {
+				if emailStr, ok := claims["email"].(string); ok && emailStr != "" && strings.Contains(emailStr, "@") {
+					atIndex := strings.Index(emailStr, "@")
+					username := emailStr[:atIndex]
+					claims["preferred_username"] = username
+					t.logger.Debugf("Set preferred_username fallback from email: %s", username)
+				}
+			}
+
 			templateData := map[string]interface{}{
 				"AccessToken":  session.GetAccessToken(),
 				"IDToken":      session.GetIDToken(),

@@ -398,6 +398,38 @@ func TestProcessAuthorizedRequest(t *testing.T) {
 			expectNextCalled: true,
 		},
 		{
+			name: "template headers with preferred_username fallback",
+			setupSession: func() *MockSessionData {
+				return &MockSessionData{
+					email:       "user@example.com",
+					idToken:     "test-id-token",
+					accessToken: "test-access-token",
+					isDirty:     false,
+				}
+			},
+			setupOidc: func() *TraefikOidc {
+				tmpl, _ := template.New("test").Parse("{{.Claims.preferred_username}}")
+				return &TraefikOidc{
+					logger: NewLogger("debug"),
+					next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						w.WriteHeader(http.StatusOK)
+					}),
+					headerTemplates: map[string]*template.Template{
+						"X-Preferred-Username": tmpl,
+					},
+					extractClaimsFunc: func(token string) (map[string]interface{}, error) {
+						return map[string]interface{}{
+							"email": "user@example.com",
+						}, nil
+					},
+				}
+			},
+			expectedHeaders: map[string]string{
+				"X-Preferred-Username": "user",
+			},
+			expectNextCalled: true,
+		},
+		{
 			name: "OPTIONS request with CORS",
 			setupSession: func() *MockSessionData {
 				return &MockSessionData{
